@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Multi-User Expense Tracker</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #f4f7fc;
+      display: flex;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+
+    h1, h2, h3 {
+      color: #333;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 700px;
+      background: #fff;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+    }
+
+    .icon-btn {
+      cursor: pointer;
+      font-size: 22px;
+      margin-right: 12px;
+      transition: transform 0.2s;
+    }
+    .icon-btn:hover { transform: scale(1.2); }
+
+    input, select, button {
+      padding: 10px 12px;
+      margin: 8px 0;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      font-size: 14px;
+    }
+
+    button {
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      transition: background 0.3s;
+    }
+    button:hover { background-color: #45a049; }
+
+    #loginForm, #signupForm { display: none; margin-top: 15px; margin-bottom: 25px; }
+
+    .form-card {
+      background: #f9f9f9;
+      padding: 20px;
+      border-radius: 10px;
+      box-shadow: inset 0 0 10px rgba(0,0,0,0.05);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 20px;
+    }
+    th, td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+    }
+    th { background-color: #f1f1f1; }
+    tr:hover { background-color: #f1f7ff; }
+
+    td.category-Food { color: #ff6b6b; font-weight: bold; }
+    td.category-School { color: #1e90ff; font-weight: bold; }
+    td.category-Personal { color: #ffa500; font-weight: bold; }
+    td.category-Other { color: #9b59b6; font-weight: bold; }
+
+    #totalDisplay {
+      text-align: right;
+      font-size: 18px;
+      margin-top: 15px;
+      font-weight: bold;
+    }
+
+    @media (max-width: 600px) {
+      .container { padding: 20px; }
+      table th, table td { font-size: 12px; padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>💰 Expense Tracker</h1>
+
+    <!-- Icons for login/signup -->
+    <div id="authIcons">
+      <span class="icon-btn" onclick="showLoginForm()">🔑 Login</span>
+      <span class="icon-btn" onclick="showSignupForm()">📝 Sign Up</span>
+    </div>
+    <span class="icon-btn" id="logoutBtn" onclick="logout()" style="display:none;">🚪 Logout</span>
+
+    <!-- Login Form -->
+    <div id="loginForm" class="form-card">
+      <h3>Login</h3>
+      <input type="text" id="loginUsername" placeholder="Username">
+      <input type="password" id="loginPassword" placeholder="Password">
+      <button onclick="login()">Login</button>
+    </div>
+
+    <!-- Sign Up Form -->
+    <div id="signupForm" class="form-card">
+      <h3>Sign Up</h3>
+      <input type="text" id="signupUsername" placeholder="Username">
+      <input type="password" id="signupPassword" placeholder="Password">
+      <button onclick="signup()">Sign Up</button>
+    </div>
+
+    <!-- Expense Section -->
+    <div id="expenseSection" style="display:none;">
+      <div class="form-card">
+        <h2>Add Expense</h2>
+        <input type="text" id="product" placeholder="Product">
+        <input type="number" id="quantity" placeholder="Quantity">
+        <input type="number" id="price" placeholder="Price">
+        <input type="date" id="date">
+        <select id="category">
+          <option>Food</option>
+          <option>School</option>
+          <option>Personal</option>
+          <option>Other</option>
+        </select>
+        <button onclick="addExpense()">Add Expense</button>
+      </div>
+
+      <h2>Expenses</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>Category</th>
+            <th>Qty</th>
+            <th>Price</th>
+            <th>Total</th>
+            <th>Date</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="expenseTable"></tbody>
+      </table>
+
+      <h3 id="totalDisplay">Total: ₱0.00</h3>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let expenses = [];
+
+    function showLoginForm() {
+      document.getElementById("loginForm").style.display = "block";
+      document.getElementById("signupForm").style.display = "none";
+    }
+    function showSignupForm() {
+      document.getElementById("signupForm").style.display = "block";
+      document.getElementById("loginForm").style.display = "none";
+    }
+
+    function signup() {
+      let username = document.getElementById("signupUsername").value;
+      let password = document.getElementById("signupPassword").value;
+      if(!username || !password) return alert("Please enter username and password");
+
+      let users = JSON.parse(localStorage.getItem("users")) || {};
+      if(users[username]) return alert("Username already exists!");
+
+      users[username] = { password, expenses: [] };
+      localStorage.setItem("users", JSON.stringify(users));
+      alert("Account created successfully!");
+      document.getElementById("signupUsername").value = "";
+      document.getElementById("signupPassword").value = "";
+    }
+
+    function login() {
+      let username = document.getElementById("loginUsername").value;
+      let password = document.getElementById("loginPassword").value;
+      let users = JSON.parse(localStorage.getItem("users")) || {};
+
+      if(users[username] && users[username].password === password){
+        currentUser = username;
+        expenses = users[username].expenses || [];
+        document.getElementById("expenseSection").style.display = "block";
+        document.getElementById("logoutBtn").style.display = "inline";
+        document.getElementById("authIcons").style.display = "none";
+        document.getElementById("loginForm").style.display = "none";
+        document.getElementById("signupForm").style.display = "none";
+        updateTable();
+        updateTotal();
+      } else {
+        alert("Invalid username or password!");
+      }
+    }
+
+    function logout() {
+      currentUser = null;
+      expenses = [];
+      document.getElementById("expenseSection").style.display = "none";
+      document.getElementById("logoutBtn").style.display = "none";
+      document.getElementById("authIcons").style.display = "block";
+      alert("You have been logged out!");
+    }
+
+    function addExpense() {
+      if(!currentUser) return;
+
+      let product = document.getElementById("product").value;
+      let category = document.getElementById("category").value;
+      let quantity = parseInt(document.getElementById("quantity").value);
+      let price = parseFloat(document.getElementById("price").value);
+      let date = document.getElementById("date").value;
+
+      if(!product || !quantity || !price || !date) return alert("Please fill all fields!");
+
+      let total = price * quantity;
+      let expense = { product, category, quantity, price, total, date };
+      expenses.push(expense);
+      saveExpenses();
+      updateTable();
+      updateTotal();
+
+      document.getElementById("product").value = "";
+      document.getElementById("quantity").value = "";
+      document.getElementById("price").value = "";
+      document.getElementById("date").value = "";
+    }
+
+    function deleteExpense(index) {
+      expenses.splice(index,1);
+      saveExpenses();
+      updateTable();
+      updateTotal();
+    }
+
+    function updateTable() {
+      let table = document.getElementById("expenseTable");
+      table.innerHTML = "";
+      for(let i=0;i<expenses.length;i++){
+        let exp = expenses[i];
+        table.innerHTML += `
+          <tr>
+            <td>${exp.product}</td>
+            <td class="category-${exp.category}">${exp.category}</td>
+            <td>${exp.quantity}</td>
+            <td>₱${exp.price.toFixed(2)}</td>
+            <td>₱${exp.total.toFixed(2)}</td>
+            <td>${exp.date}</td>
+            <td><button onclick="deleteExpense(${i})">Delete</button></td>
+          </tr>
+        `;
+      }
+    }
+
+    function updateTotal() {
+      let total = expenses.reduce((sum, exp) => sum + exp.total, 0);
+      document.getElementById("totalDisplay").innerText = "Total: ₱" + total.toFixed(2);
+    }
+
+    function saveExpenses() {
+      let users = JSON.parse(localStorage.getItem("users")) || {};
+      if(currentUser) {
+        users[currentUser].expenses = expenses;
+        localStorage.setItem("users", JSON.stringify(users));
+      }
+    }
+  </script>
+</body>
+</html>
